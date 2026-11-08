@@ -57,6 +57,8 @@ const en = {
   setSnoozeDesc: "How much later a snoozed reminder comes back.",
   setOpenOnStart: "Show the list when Obsidian starts",
   setOpenOnStartDesc: "Opens the reminder list in the right sidebar.",
+  supportName: "Support development",
+  supportDesc: "If this plugin is useful to you, you can buy me a coffee.",
 };
 
 export type MessageKey = keyof typeof en;
@@ -105,6 +107,8 @@ const ja: Dict = {
   setSnoozeDesc: "再通知を選んだとき、何分後にもう一度知らせるか。",
   setOpenOnStart: "起動時に一覧を表示",
   setOpenOnStartDesc: "右サイドバーにリマインダー一覧を開きます。",
+  supportName: "開発を応援する",
+  supportDesc: "このプラグインが役に立ったら、コーヒーをおごってもらえるとうれしいです。",
 };
 
 const zhCN: Dict = {
@@ -150,6 +154,8 @@ const zhCN: Dict = {
   setSnoozeDesc: "选择稍后提醒时，多少分钟后再次提醒。",
   setOpenOnStart: "Obsidian 启动时显示列表",
   setOpenOnStartDesc: "在右侧边栏打开提醒列表。",
+  supportName: "支持开发",
+  supportDesc: "如果这个插件对你有帮助，欢迎请我喝杯咖啡。",
 };
 
 const zhTW: Dict = {
@@ -195,6 +201,8 @@ const zhTW: Dict = {
   setSnoozeDesc: "選擇稍後提醒時，幾分鐘後再次提醒。",
   setOpenOnStart: "Obsidian 啟動時顯示清單",
   setOpenOnStartDesc: "在右側邊欄開啟提醒清單。",
+  supportName: "支持開發",
+  supportDesc: "如果這個外掛對你有幫助，歡迎請我喝杯咖啡。",
 };
 
 const ko: Dict = {
@@ -240,6 +248,8 @@ const ko: Dict = {
   setSnoozeDesc: "다시 알림을 골랐을 때 몇 분 후에 다시 알릴지.",
   setOpenOnStart: "Obsidian을 시작할 때 목록 표시",
   setOpenOnStartDesc: "오른쪽 사이드바에 알림 목록을 엽니다.",
+  supportName: "개발 응원하기",
+  supportDesc: "이 플러그인이 도움이 되었다면 커피 한 잔 사 주세요.",
 };
 
 const es: Dict = {
@@ -285,6 +295,8 @@ const es: Dict = {
   setSnoozeDesc: "Cuánto más tarde vuelve un recordatorio pospuesto.",
   setOpenOnStart: "Mostrar la lista al iniciar Obsidian",
   setOpenOnStartDesc: "Abre la lista de recordatorios en la barra lateral derecha.",
+  supportName: "Apoya el desarrollo",
+  supportDesc: "Si este plugin te resulta útil, puedes invitarme a un café.",
 };
 
 const fr: Dict = {
@@ -330,6 +342,8 @@ const fr: Dict = {
   setSnoozeDesc: "Combien de temps plus tard un rappel reporté revient.",
   setOpenOnStart: "Afficher la liste au démarrage d'Obsidian",
   setOpenOnStartDesc: "Ouvre la liste des rappels dans la barre latérale droite.",
+  supportName: "Soutenir le développement",
+  supportDesc: "Si ce plugin vous est utile, vous pouvez m'offrir un café.",
 };
 
 const de: Dict = {
@@ -375,6 +389,8 @@ const de: Dict = {
   setSnoozeDesc: "Wie viel später eine verschobene Erinnerung wiederkommt.",
   setOpenOnStart: "Liste beim Start von Obsidian anzeigen",
   setOpenOnStartDesc: "Öffnet die Erinnerungsliste in der rechten Seitenleiste.",
+  supportName: "Entwicklung unterstützen",
+  supportDesc: "Wenn dir dieses Plugin hilft, kannst du mir einen Kaffee spendieren.",
 };
 
 const DICTS: Record<LangCode, Dict> = { en, ja, "zh-CN": zhCN, "zh-TW": zhTW, ko, es, fr, de };

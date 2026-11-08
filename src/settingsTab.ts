@@ -3,6 +3,8 @@ import type CheckboxReminderPlugin from "./main";
 import { LANGUAGES, MessageKey } from "./i18n";
 import { STEPS, parseTime, sanitizeSettings } from "./settings";
 
+const SUPPORT_URL = "https://buymeacoffee.com/imh9";
+
 export class ReminderSettingTab extends PluginSettingTab {
   constructor(app: App, private plugin: CheckboxReminderPlugin) {
     super(app, plugin);
@@ -25,6 +27,13 @@ export class ReminderSettingTab extends PluginSettingTab {
   getSettingDefinitions(): SettingDefinitionItem[] {
     const t = (k: MessageKey) => this.plugin.t(k);
     return [
+      {
+        name: t("supportName"),
+        desc: t("supportDesc"),
+        render: (setting) => {
+          setting.addButton((b) => b.setButtonText("☕ Buy me a coffee").setCta().onClick(() => window.open(SUPPORT_URL)));
+        },
+      },
       { name: t("language"), desc: t("languageDesc"), control: { type: "dropdown", key: "language", options: { ...LANGUAGES } } },
       { name: t("setNotify"), desc: t("setNotifyDesc"), control: { type: "toggle", key: "systemNotification" } },
       { name: t("setPopup"), desc: t("setPopupDesc"), control: { type: "toggle", key: "popup" } },
