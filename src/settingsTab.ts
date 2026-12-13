@@ -22,6 +22,7 @@ export class ReminderSettingTab extends PluginSettingTab {
     this.plugin.settings = next;
     await this.plugin.saveSettings();
     if (key === "language") this.update(); // redraw in the new language
+    if (key === "defaultTime") this.plugin.defaultTimeChanged();
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {

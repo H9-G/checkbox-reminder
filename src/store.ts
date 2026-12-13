@@ -50,6 +50,18 @@ export class ReminderStore {
     this.byPath.set(newPath, list.map((r) => ({ ...r, path: newPath })));
   }
 
+  /** Work out the due times again with a new default time (for reminders written with a date only). */
+  retime(defaultHour: number, defaultMinute: number): void {
+    for (const [path, list] of this.byPath) {
+      const next: Reminder[] = [];
+      for (const r of list) {
+        const task = parseTaskLine(r.raw, defaultHour, defaultMinute);
+        if (task?.due) next.push({ ...r, task, due: dueTime(task.due) });
+      }
+      this.set(path, next);
+    }
+  }
+
   /** Every reminder, earliest first. */
   all(): Reminder[] {
     return [...this.byPath.values()].flat().sort((a, b) => a.due.getTime() - b.due.getTime() || a.path.localeCompare(b.path) || a.line - b.line);

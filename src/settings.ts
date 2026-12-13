@@ -57,9 +57,25 @@ export function sanitizeSettings(raw: unknown): ReminderSettings {
   };
 }
 
-/** Forget notified reminders that were due more than 30 days ago, so the list does not grow forever. */
-export function pruneNotified(notified: Record<string, number>, now: number): Record<string, number> {
+/**
+ * Forget notified reminders that were due more than 30 days ago, so the list does not grow forever.
+ * Keys in `keep` (reminders still open in the notes) are kept however old they are; otherwise they would be notified again.
+ */
+export function pruneNotified(notified: Record<string, number>, now: number, keep: ReadonlySet<string> = new Set()): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const [k, due] of Object.entries(notified)) if (now - due < 30 * 86_400_000) out[k] = due;
+  for (const [k, due] of Object.entries(notified)) if (now - due < 30 * 86_400_000 || keep.has(k)) out[k] = due;
   return out;
+}
+
+/** After a note is renamed or moved, its notified reminders follow it (keys start with the path). Returns whether anything moved. */
+export function renameNotified(notified: Record<string, number>, oldPath: string, newPath: string): boolean {
+  const prefix = oldPath + "\u0000";
+  let moved = false;
+  for (const k of Object.keys(notified)) {
+    if (!k.startsWith(prefix)) continue;
+    notified[newPath + k.slice(oldPath.length)] = notified[k];
+    delete notified[k];
+    moved = true;
+  }
+  return moved;
 }

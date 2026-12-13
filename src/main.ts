@@ -4,7 +4,7 @@ import { clockButtons } from "./editor";
 import { clearReminder, completeTask, dueTime, parseTaskLine, reminderKey, setReminder, snooze, toDateString } from "./format";
 import { MessageKey, detectLanguage, tr } from "./i18n";
 import { PickedTime, PickerLabels, ReminderPicker } from "./picker";
-import { DEFAULT_SETTINGS, ReminderSettings, parseTime, pruneNotified, sanitizeSettings } from "./settings";
+import { DEFAULT_SETTINGS, ReminderSettings, parseTime, pruneNotified, renameNotified, sanitizeSettings } from "./settings";
 import { ReminderSettingTab } from "./settingsTab";
 import { Reminder, ReminderStore, remindersIn } from "./store";
 import { ReminderListView, VIEW_TYPE_REMINDERS } from "./view";
@@ -71,6 +71,8 @@ export default class CheckboxReminderPlugin extends Plugin {
       this.registerEvent(
         this.app.vault.on("rename", (file, oldPath) => {
           this.store.rename(oldPath, file.path);
+          // Reminders already notified stay notified under the new name.
+          if (renameNotified(this.settings.notified, oldPath, file.path)) this.scheduleSave();
           this.changed();
         })
       );
@@ -113,6 +115,13 @@ export default class CheckboxReminderPlugin extends Plugin {
     this.changed();
   }
 
+  /** The default time was changed: date-only reminders move to the new time right away. */
+  defaultTimeChanged(): void {
+    const { hour, minute } = this.defaultTime();
+    this.store.retime(hour, minute);
+    this.changed();
+  }
+
   async indexAll(): Promise<void> {
     for (const file of this.app.vault.getMarkdownFiles()) {
       const items = this.app.metadataCache.getFileCache(file)?.listItems;
@@ -140,7 +149,8 @@ export default class CheckboxReminderPlugin extends Plugin {
   private checkDue(): void {
     const now = Date.now();
     let changed = false;
-    for (const r of this.store.all()) {
+    const all = this.store.all();
+    for (const r of all) {
       if (r.due.getTime() > now) break;
       const key = reminderKey(r.path, r.task);
       if (key === "" || this.settings.notified[key] !== undefined) continue;
@@ -149,7 +159,9 @@ export default class CheckboxReminderPlugin extends Plugin {
       this.notify(r);
     }
     if (changed) {
-      this.settings.notified = pruneNotified(this.settings.notified, now);
+      // Keep the keys of reminders still in the notes, or one due over 30 days ago would be notified again and again.
+      const open = new Set(all.map((r) => reminderKey(r.path, r.task)));
+      this.settings.notified = pruneNotified(this.settings.notified, now, open);
       this.scheduleSave();
     }
   }

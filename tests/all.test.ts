@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { clearReminder, completeTask, dueTime, isValidDate, parseTaskLine, reminderKey, setReminder, snooze } from "../src/format";
 import { ReminderStore, groupOf, remindersIn } from "../src/store";
-import { parseTime, pruneNotified, sanitizeSettings } from "../src/settings";
+import { parseTime, pruneNotified, renameNotified, sanitizeSettings } from "../src/settings";
 import { suggestedTime } from "../src/picker";
 import { allDicts, detectLanguage, tr } from "../src/i18n";
 
@@ -103,6 +103,26 @@ test("settings", () => {
   const now = Date.now();
   assert.deepEqual(Object.keys(pruneNotified({ old: now - 40 * 86_400_000, recent: now - 86_400_000 }, now)), ["recent"]);
   assert.equal(tr("ja", "snooze", { n: 10 }), "10分後に再通知");
+});
+test("an open reminder due over 30 days ago stays notified, so it is not notified every 15 seconds", () => {
+  const now = Date.now();
+  const old = now - 40 * 86_400_000;
+  assert.deepEqual(pruneNotified({ open: old, gone: old }, now, new Set(["open"])), { open: old });
+});
+test("renaming a note keeps its reminders notified", () => {
+  const task = parseTaskLine("- [ ] x ⏰ 2026-10-26 09:00")!;
+  const notified: Record<string, number> = { [reminderKey("a.md", task)]: 1, [reminderKey("a.md.bak", task)]: 2, [reminderKey("b/a.md", task)]: 3 };
+  assert.equal(renameNotified(notified, "a.md", "c/d.md"), true);
+  assert.deepEqual(notified, { [reminderKey("c/d.md", task)]: 1, [reminderKey("a.md.bak", task)]: 2, [reminderKey("b/a.md", task)]: 3 });
+  assert.equal(renameNotified(notified, "none.md", "x.md"), false);
+});
+test("changing the default time moves date-only reminders right away", () => {
+  const s = new ReminderStore();
+  s.set("a.md", remindersIn("a.md", "- [ ] day ⏰ 2026-10-26\n- [ ] timed ⏰ 2026-10-26 07:30", 9, 0));
+  s.retime(18, 15);
+  const [timed, day] = s.all();
+  assert.deepEqual([timed.task.text, timed.due.getHours(), timed.due.getMinutes()], ["timed", 7, 30]);
+  assert.deepEqual([day.task.text, day.due.getHours(), day.due.getMinutes(), day.line], ["day", 18, 15, 0]);
 });
 
 test("every language has every message with the same placeholders", () => {
