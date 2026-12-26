@@ -6,7 +6,7 @@ import { MessageKey, detectLanguage, tr } from "./i18n";
 import { PickedTime, PickerLabels, ReminderPicker } from "./picker";
 import { DEFAULT_SETTINGS, ReminderSettings, parseTime, pruneNotified, renameNotified, sanitizeSettings } from "./settings";
 import { ReminderSettingTab } from "./settingsTab";
-import { Reminder, ReminderStore, remindersIn } from "./store";
+import { Reminder, ReminderStore, carryNotified, remindersIn } from "./store";
 import { ReminderListView, VIEW_TYPE_REMINDERS } from "./view";
 
 const CHECK_EVERY_MS = 15_000;
@@ -111,7 +111,10 @@ export default class CheckboxReminderPlugin extends Plugin {
   private index(file: TFile, content: string): void {
     if (file.extension !== "md") return;
     const { hour, minute } = this.defaultTime();
-    this.store.set(file.path, remindersIn(file.path, content, hour, minute));
+    const next = remindersIn(file.path, content, hour, minute);
+    // Correcting the text of a reminder already notified must not notify it again.
+    if (carryNotified(this.settings.notified, this.store.of(file.path), next)) this.scheduleSave();
+    this.store.set(file.path, next);
     this.changed();
   }
 

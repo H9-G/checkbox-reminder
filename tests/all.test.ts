@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { clearReminder, completeTask, dueTime, isValidDate, parseTaskLine, reminderKey, setReminder, snooze } from "../src/format";
-import { ReminderStore, groupOf, remindersIn } from "../src/store";
+import { ReminderStore, carryNotified, groupOf, remindersIn } from "../src/store";
 import { parseTime, pruneNotified, renameNotified, sanitizeSettings } from "../src/settings";
 import { suggestedTime } from "../src/picker";
 import { allDicts, detectLanguage, tr } from "../src/i18n";
@@ -20,6 +20,31 @@ test("reads a task line with a reminder", () => {
   assert.equal(parseTaskLine("1. [ ] numbered")?.text, "numbered");
   assert.equal(parseTaskLine("plain text"), null);
   assert.equal(parseTaskLine("- [ ] no reminder")?.due, null);
+});
+test("code blocks: examples inside are skipped, tasks after them are found", () => {
+  const F = "```";
+  const at = " ⏰ 2026-10-26 09:00";
+  const found = (lines: string[]) => remindersIn("a.md", lines.join("\n"), 9, 0).map((r) => r.task.text);
+  const after = `- [ ] after${at}`;
+  const ex = `- [ ] example${at}`;
+  for (const lines of [
+    [`${F}code${F} text`, after],
+    [`- ${F}js`, `  ${ex}`, `  ${F}`, after],
+    [F, `    ${F}`, ex, F, after],
+    [`- ${F}`, "  not closed", after],
+    ["text", "", `    ${F}`, "", after],
+    ["- item", "goes on", `\t${F}`, `\t${ex}`, `\t${F}`, after],
+    ["[^1]: note", "", `    ${F}`, `    ${ex}`, `    ${F}`, after],
+  ]) assert.deepEqual(found(lines), ["after"], lines.join("\n"));
+});
+test("a notified reminder stays notified when only its text changes", () => {
+  const read = (line: string) => remindersIn("a.md", line, 9, 0);
+  const before = read("- [ ] a ⏰ 2026-10-26 09:00");
+  const notified: Record<string, number> = { [reminderKey("a.md", before[0].task)]: 1 };
+  const text = read("- [ ] b ⏰ 2026-10-26 09:00");
+  assert.equal(carryNotified({ ...notified }, before, read("- [ ] a ⏰ 2026-10-27 09:00")), false);
+  assert.equal(carryNotified(notified, before, text), true);
+  assert.notEqual(notified[reminderKey("a.md", text[0].task)], undefined);
 });
 test("a date without a time uses the default time; invalid dates are ignored", () => {
   assert.deepEqual(parseTaskLine("- [ ] a ⏰ 2026-10-26", 8, 15)?.due, { date: "2026-10-26", hour: 8, minute: 15, allDay: true });

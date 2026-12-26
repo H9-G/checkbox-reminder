@@ -1,5 +1,5 @@
 // All open reminders of the vault, kept up to date from the notes.
-import { TaskLine, dueTime, parseTaskLine } from "./format";
+import { TaskLine, dueTime, parseTaskLine, reminderKey } from "./format";
 
 export interface Reminder {
   path: string;
@@ -11,24 +11,83 @@ export interface Reminder {
   due: Date;
 }
 
+const LIST_MARKERS = /^\s*(?:(?:[-*+]|\d+[.)])\s+)+/;
+/** The start of a code block. "```code``` text" is code inside a line, not a block. */
+const FENCE_START = /^(\s*)(`{3,}(?!.*`)|~{3,})/;
+/** A heading, a quote or a line: text without indentation that does not go on with the paragraph above it. */
+const NEW_BLOCK = /^\s*(?:#{1,6}(?:\s|$)|>|([-*_])(?:\s*\1){2,}\s*$)/;
+const FOOTNOTE = /^\[\^[^\]]+\]:/;
+const FENCE_END = /^(\s*)(`{3,}|~{3,})\s*$/;
+
+/** Width in columns; a tab goes to the next multiple of four. */
+function columnsOf(s: string): number {
+  let col = 0;
+  for (const c of s) col = c === "\t" ? col + 4 - (col % 4) : col + 1;
+  return col;
+}
+
 /** Reminders of one note's text (open tasks only). */
 export function remindersIn(path: string, content: string, defaultHour: number, defaultMinute: number): Reminder[] {
   const out: Reminder[] = [];
   const lines = content.split("\n");
-  let fence: string | null = null;
-  lines.forEach((raw, line) => {
-    const fm = /^\s*(`{3,}|~{3,})/.exec(raw);
-    if (fm) {
-      if (fence === null) fence = fm[1][0];
-      else if (fm[1][0] === fence) fence = null;
-      return;
+  let fence: { mark: string; column: number } | null = null;
+  let items: number[] = []; // the columns at which the text of the list items around this line starts
+  let paragraph = false; // whether the line above is text that this line can go on with
+  for (const [line, raw] of lines.entries()) {
+    if (raw.trim() === "") {
+      paragraph = false;
+      continue;
     }
-    if (fence !== null || !raw.includes("⏰")) return;
+    const indent = columnsOf(/^\s*/.exec(raw)?.[0] ?? "");
+    // A code block inside a list item ends with the item, even without its end mark.
+    if (fence !== null && indent >= fence.column) {
+      // The end: only the same mark, at least as long as the opening one, not indented by four or more.
+      const end = FENCE_END.exec(raw);
+      if (end && end[2][0] === fence.mark[0] && end[2].length >= fence.mark.length && indent <= fence.column + 3) fence = null;
+      continue;
+    }
+    fence = null;
+    const markers = LIST_MARKERS.exec(raw)?.[0] ?? "";
+    const start = FENCE_START.exec(raw.slice(markers.length));
+    const block = start !== null || NEW_BLOCK.test(raw) || FOOTNOTE.test(raw);
+    // Text right below the text of a list item still belongs to the item, even without indentation.
+    if (!paragraph || markers || block) items = items.filter((column) => column <= indent);
+    if (markers) items.push(columnsOf(markers));
+    else if (FOOTNOTE.test(raw)) items = [4]; // the rest of a footnote is indented by four
+    paragraph = !start && !NEW_BLOCK.test(raw);
+    const column = items[items.length - 1] ?? 0;
+    // Indented by four or more, the mark is text of an indented code block.
+    if (start && (markers || indent <= column + 3)) {
+      fence = { mark: start[2], column };
+      continue;
+    }
+    if (!raw.includes("⏰")) continue;
     const task = parseTaskLine(raw.replace(/\r$/, ""), defaultHour, defaultMinute);
-    if (!task || task.done || !task.due) return;
+    if (!task || task.done || !task.due) continue;
     out.push({ path, line, raw: raw.replace(/\r$/, ""), task, due: dueTime(task.due) });
-  });
+  }
   return out;
+}
+
+/**
+ * After a note was edited: a reminder whose text changed but whose date and time did not stays notified.
+ * Returns whether anything was carried over.
+ */
+export function carryNotified(notified: Record<string, number>, before: Reminder[], after: Reminder[]): boolean {
+  const keyOf = (r: Reminder) => reminderKey(r.path, r.task);
+  const now = new Set(after.map(keyOf));
+  const gone = before.filter((r) => !now.has(keyOf(r)) && notified[keyOf(r)] !== undefined);
+  const old = new Set(before.map(keyOf));
+  let carried = false;
+  for (const r of after) {
+    if (old.has(keyOf(r)) || notified[keyOf(r)] !== undefined) continue;
+    const i = gone.findIndex((g) => g.due.getTime() === r.due.getTime() && g.task.due?.allDay === r.task.due?.allDay);
+    if (i < 0) continue;
+    notified[keyOf(r)] = r.due.getTime();
+    gone.splice(i, 1);
+    carried = true;
+  }
+  return carried;
 }
 
 export class ReminderStore {
@@ -37,6 +96,11 @@ export class ReminderStore {
   set(path: string, reminders: Reminder[]): void {
     if (reminders.length === 0) this.byPath.delete(path);
     else this.byPath.set(path, reminders);
+  }
+
+  /** The reminders of one note. */
+  of(path: string): Reminder[] {
+    return this.byPath.get(path) ?? [];
   }
 
   delete(path: string): void {
